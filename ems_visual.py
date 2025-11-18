@@ -44,6 +44,16 @@ class EMSVisualizer:
 
         self.amb_scatter = None
         self.call_scatter = None
+        self.hospital_marker = self.ax.scatter(
+            [self.cfg.hospital_x],
+            [self.cfg.hospital_y],
+            c="blue",
+            marker="*",
+            s=150,
+            edgecolors="black",
+            linewidths=0.5,
+            zorder=5
+        )
 
         self.text_time = self.ax.text(0, -0.5, "", fontsize=10)
         self.text_stats = self.ax.text(5, -0.5, "", fontsize=10)
@@ -62,12 +72,10 @@ class EMSVisualizer:
         for amb in self.sim.ambulances.values():
             xs.append(amb.x)
             ys.append(amb.y)
-            if amb.state == AmbulanceState.IDLE:
-                colors.append("green")
-            elif amb.state == AmbulanceState.TO_INCIDENT:
-                colors.append("blue")
-            else:
+            if amb.state == AmbulanceState.TO_HOSPITAL:
                 colors.append("red")
+            else:
+                colors.append("blue")
 
         if self.amb_scatter is None:
             self.amb_scatter = self.ax.scatter(xs, ys, c=colors, s=80)
@@ -77,14 +85,13 @@ class EMSVisualizer:
 
     def draw_calls(self):
         xs, ys = [], []
-        for node in self.sim.nodes.values():
-            for cid in node.call_queue:
-                c = self.sim.calls[cid]
-                xs.append(c.x)
-                ys.append(c.y)
+        for call in self.sim.calls.values():
+            if call.active:
+                xs.append(call.x)
+                ys.append(call.y)
 
         if self.call_scatter is None:
-            self.call_scatter = self.ax.scatter(xs, ys, c="yellow", marker="x", s=40)
+            self.call_scatter = self.ax.scatter(xs, ys, c="red", marker="*", s=80)
         else:
             if len(xs) > 0:
                 self.call_scatter.set_offsets(np.c_[xs, ys])

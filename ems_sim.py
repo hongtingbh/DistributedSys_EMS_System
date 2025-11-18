@@ -62,6 +62,7 @@ class Call:
     x: int
     y: int
     t_arrival: float
+    active: bool = True
 
 @dataclass
 class Ambulance:
@@ -195,6 +196,7 @@ class EMSSimulation:
         yield from self._move(env, amb, call.x, call.y)
 
         yield env.timeout(5)  # pickup
+        call.active = False
 
         amb.state = AmbulanceState.TO_HOSPITAL
         yield from self._move(env, amb, self.config.hospital_x, self.config.hospital_y)
@@ -210,23 +212,27 @@ class EMSSimulation:
     # -----------------------------------------------------------------------
 
     def _move(self, env, amb, tx, ty):
-        SPEED = 5
         STEP = 0.1
+        SPEED = 1 / 10  # 1 grid unit should take 10 simulated seconds
         DIST = SPEED * STEP
+        EPS = 1e-3
 
         while True:
             dx = tx - amb.x
             dy = ty - amb.y
 
-            if abs(dx) < 0.01 and abs(dy) < 0.01:
+            if abs(dx) < EPS and abs(dy) < EPS:
                 amb.x = tx
                 amb.y = ty
                 yield env.timeout(STEP)
                 break
 
-            dist = (dx**2 + dy**2)**0.5
-            amb.x += (dx/dist) * DIST
-            amb.y += (dy/dist) * DIST
+            if abs(dx) >= EPS:
+                step = min(DIST, abs(dx))
+                amb.x += step if dx > 0 else -step
+            else:
+                step = min(DIST, abs(dy))
+                amb.y += step if dy > 0 else -step
 
             yield env.timeout(STEP)
 
