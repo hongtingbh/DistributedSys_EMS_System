@@ -50,6 +50,7 @@ class EMSVisualizer:
 
         self.amb_scatter = None
         self.call_scatter = None
+        self.node_scatter = None
         self.hospital_marker = self.ax.scatter(
             [self.cfg.hospital_x],
             [self.cfg.hospital_y],
@@ -133,6 +134,13 @@ class EMSVisualizer:
         if self.call_scatter is not None:
             self.call_scatter.remove()
             self.call_scatter = None
+        if self.node_scatter is not None:
+            xs, ys = [], []
+            for nid in sorted(self.sim.node_coords.keys()):
+                x, y = self.sim.node_coords[nid]
+                xs.append(x)
+                ys.append(y)
+            self.node_scatter.set_offsets(np.c_[xs, ys])
 
         self.text_time.set_text("")
         self.text_stats.set_text("")
@@ -142,6 +150,24 @@ class EMSVisualizer:
         h = gs // 2
         self.ax.plot([h, h], [0, gs], color="black")
         self.ax.plot([0, gs], [h, h], color="black")
+
+        xs, ys = [], []
+        for nid in sorted(self.sim.node_coords.keys()):
+            x, y = self.sim.node_coords[nid]
+            xs.append(x)
+            ys.append(y)
+        if self.node_scatter is None:
+            self.node_scatter = self.ax.scatter(
+                xs,
+                ys,
+                c="purple",
+                marker="s",
+                s=140,
+                edgecolors="black",
+                linewidths=1.2,
+                zorder=4,
+                label="Dispatch Node",
+            )
 
     def draw_ambulances(self):
         xs, ys, colors = [], [], []

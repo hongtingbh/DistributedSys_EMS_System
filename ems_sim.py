@@ -35,6 +35,7 @@ class AmbulanceState(Enum):
     IDLE = 1
     TO_INCIDENT = 2
     TO_HOSPITAL = 3
+    RETURNING = 4
 
 
 # ---------------------------------------------------------------------------
@@ -44,8 +45,8 @@ class AmbulanceState(Enum):
 @dataclass
 class EMSConfig:
     grid_size: int = 10
-    ambulances_per_dispatch: int = 4
-    num_dispatch_nodes: int = 4
+    ambulances_per_dispatch: int = 2
+    num_dispatch_nodes: int = 3
     T_max: float = 3600
     hospital_x: int = 5
     hospital_y: int = 5
@@ -54,8 +55,7 @@ class EMSConfig:
         default_factory=lambda: {
             0: "high",
             1: "medium",
-            2: "low",
-            3: "medium",
+            2: "medium",
         }
     )
     coverage_ambulances: Dict[str, int] = field(
@@ -90,6 +90,7 @@ class Ambulance:
     state: AmbulanceState = AmbulanceState.IDLE
     assigned_call: int = None
     home_node: int = 0
+    return_process: Optional[simpy.events.Process] = None
 
 @dataclass
 class DispatchNode:
@@ -131,10 +132,9 @@ class EMSSimulation:
         self.node_failure_triggered = False
         self.failed_node_id: Optional[int] = None
         self.node_coords: Dict[int, Tuple[int, int]] = {
-            0: (2, 2),
-            1: (2, 7),
-            2: (7, 2),
-            3: (7, 7),
+            0: (2, 7),  # top left
+            1: (4, 8),  # top left
+            2: (8, 1),  # bottom right
         }
 
     # -----------------------------------------------------------------------
@@ -192,11 +192,15 @@ class EMSSimulation:
             env.process(self._dispatch_logic(env, nid))
 
     def _loc_to_node(self, x, y):
-        h = self.config.grid_size // 2
-        if x < h and y < h: return 0
-        if x < h and y >= h: return 1
-        if x >= h and y < h: return 2
-        return 3
+        best = None
+        best_d = float("inf")
+        for nid in self.nodes.keys():
+            nx, ny = self.node_coords.get(nid, (0, 0))
+            d = abs(nx - x) + abs(ny - y)
+            if d < best_d:
+                best = nid
+                best_d = d
+        return 0 if best is None else best
 
     def _current_arrival_rate(self, env):
         rate = self.input_call_rate
@@ -276,6 +280,11 @@ class EMSSimulation:
             amb = self._find_ambulance(call.x, call.y)
             if not amb:
                 return
+            if amb.return_process is not None and amb.return_process.is_alive:
+                amb.return_process.interrupt()
+                amb.return_process = None
+            if amb.state == AmbulanceState.RETURNING:
+                amb.state = AmbulanceState.IDLE
 
             node.call_queue.pop(0)
             amb.assigned_call = cid
@@ -284,9 +293,12 @@ class EMSSimulation:
             yield env.timeout(0)
 
     def _find_ambulance(self, cx, cy):
+        allowed_states = {AmbulanceState.IDLE}
+        if self.policy == PolicyType.GREEDY:
+            allowed_states.add(AmbulanceState.RETURNING)
         candidates = [
             amb for amb in self.ambulances.values()
-            if amb.state == AmbulanceState.IDLE
+            if amb.state in allowed_states
         ]
         if not candidates:
             return None
@@ -365,9 +377,25 @@ class EMSSimulation:
         turnaround = call.t_complete - call.t_arrival
         self.turnaround_times.append(turnaround)
 
-        amb.state = AmbulanceState.IDLE
+        amb.state = AmbulanceState.RETURNING
         amb.assigned_call = None
+        amb.return_process = env.process(self._return_home(env, amb))
         self.calls_served += 1
+
+    def _return_home(self, env, amb):
+        try:
+            home_x, home_y = self.node_coords.get(
+                amb.home_node,
+                (self.config.hospital_x, self.config.hospital_y),
+            )
+            yield from self._move(env, amb, home_x, home_y)
+            amb.state = AmbulanceState.IDLE
+        except simpy.Interrupt:
+            pass
+        finally:
+            amb.return_process = None
+            if amb.state == AmbulanceState.RETURNING:
+                amb.state = AmbulanceState.IDLE
 
     # -----------------------------------------------------------------------
     # SAFE MOVEMENT GENERATOR
