@@ -1,14 +1,3 @@
-"""
-EMS Simulation Core Logic
--------------------------
-
-Updated version with:
-✔ Incremental ambulance movement (visualizable)
-✔ Movement code safe for SimPy (no None-return generators)
-✔ Correct call handling
-✔ Fully compatible with ems_visual.py
-"""
-
 from __future__ import annotations
 import simpy
 import random
@@ -134,7 +123,7 @@ class EMSSimulation:
         self.node_coords: Dict[int, Tuple[int, int]] = {
             0: (2, 7),  # top left
             1: (4, 8),  # top left
-            2: (1, 9),  # top left
+            2: (8, 1),  # bottom right
         }
 
     # -----------------------------------------------------------------------
