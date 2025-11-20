@@ -134,7 +134,7 @@ class EMSSimulation:
         self.node_coords: Dict[int, Tuple[int, int]] = {
             0: (2, 7),  # top left
             1: (4, 8),  # top left
-            2: (8, 1),  # bottom right
+            2: (1, 9),  # top left
         }
 
     # -----------------------------------------------------------------------
