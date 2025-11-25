@@ -41,10 +41,7 @@ class EMSConfig:
     num_dispatch_nodes: int = 3
     T_max: float = 50000
 
-    # TRAP 1: Hospital Exile
-    # Move hospital to the extreme corner. Returning trips are long.
     # If Greedy intercepts a returning unit here, it's efficient distance-wise
-    # but we will punish it time-wise.
     hospital_x: int = 29
     hospital_y: int = 29
 
@@ -136,7 +133,7 @@ class EMSSimulation:
         self.utilization_samples: List[float] = []
         self.backlog_samples: List[int] = []
 
-        self.node_failure_call_threshold = 5000
+        self.node_failure_call_threshold = 2100
         self.node_failure_triggered = False
         self.failed_node_id: Optional[int] = None
 
